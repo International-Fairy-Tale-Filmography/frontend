@@ -193,7 +193,7 @@
             });
             ProgressMessage = "Your changes have been published.";
             Snackbar.Add("Your changes have been published.", Severity.Success);
-            NavigationManager.NavigateTo("/");
+            NavigationManager.NavigateTo(NavigationManager.BaseUri);
         }
         catch (GitEntityService.StaleDataException ex)
         {
@@ -237,7 +237,7 @@
         try
         {
             await GitEntityService.ResetCaches();
-            NavigationManager.NavigateTo("/film");
+            NavigationManager.NavigateTo("film");
         }
         catch (Exception ex)
         {
@@ -247,7 +247,7 @@
 
     private void GoBack()
     {
-        NavigationManager.NavigateTo("/");
+        NavigationManager.NavigateTo(NavigationManager.BaseUri);
     }
 
     private RenderFragment RenderRecordChange(GitEntityService.RecordDifference record) => builder =>
