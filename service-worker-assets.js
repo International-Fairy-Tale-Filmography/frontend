@@ -1,5 +1,5 @@
 self.assetsManifest = {
-  "version": "Esk64qzx",
+  "version": "WLI8RAuF",
   "assets": [
     {
       "hash": "sha256-ZFKw8+u9ACTlKpjZtVHYtcLVcz4Wwth7gAg5p62p6Es=",
@@ -10,16 +10,20 @@ self.assetsManifest = {
       "url": "_framework/CsvHelper.4zhysgmj1f.wasm"
     },
     {
-      "hash": "sha256-faYTpWlGoMTpxdtAaxaVeGP/Y3e/aQvnMXxJRnqcLuA=",
-      "url": "_framework/Data.Core.jg73lb5ewq.wasm"
+      "hash": "sha256-auAHnstiRqiRbygGVeGQQKwTpKhoY4kzIvPGvditZXI=",
+      "url": "_framework/Data.Core.az655mbmrs.wasm"
     },
     {
-      "hash": "sha256-6cNCRpg8Hb04P/3GIDmMO9ZoKSsHOjmafHGhcQVuWr4=",
-      "url": "_framework/FrontEnd.Core.xikgcr6nmz.wasm"
+      "hash": "sha256-y51C8q6UmQXq8GhvBaN6cqncpKKn3ZkZ5C/LUXnv8UU=",
+      "url": "_framework/FrontEnd.Core.hlzg6llrf7.wasm"
     },
     {
-      "hash": "sha256-bzKEg+6zD4ogzK2qtBh1X/XlrBZ9eYsDEzfh58zTp38=",
-      "url": "_framework/FrontEnd.Web.fcnxyzz1jg.wasm"
+      "hash": "sha256-FUZKB0ly+QCYPt8PF9FVwAOq+pJQB2zNtEYi9sBKWVo=",
+      "url": "_framework/FrontEnd.Web.32qge9onmb.wasm"
+    },
+    {
+      "hash": "sha256-LfOVeuJ2Avpn5HEsQarrzVDU0DrEOChMwRZyCW3TjKc=",
+      "url": "_framework/Microsoft.AspNetCore.Components.173kqrg8rg.wasm"
     },
     {
       "hash": "sha256-+0vxc65Y91Hfhg0JydLrTFt5jL6aH/Wqpyss/D3ZKJY=",
@@ -28,10 +32,6 @@ self.assetsManifest = {
     {
       "hash": "sha256-IepfpTRQDGHNl0Oy+SvxwYRo+eYvuqU8X0zwSLBSiek=",
       "url": "_framework/Microsoft.AspNetCore.Components.WebAssembly.rxysi9y927.wasm"
-    },
-    {
-      "hash": "sha256-O1fzgeh5ixlldR6P9YRHRKIMWY2HEaYHZPtFc1z2AlU=",
-      "url": "_framework/Microsoft.AspNetCore.Components.zm8eor5a5t.wasm"
     },
     {
       "hash": "sha256-6FraTolRKK7AkJabFIRXP7ObjpyTaH2qici0vRrwTdo=",
@@ -270,7 +270,7 @@ self.assetsManifest = {
       "url": "_framework/blazor.webassembly.js"
     },
     {
-      "hash": "sha256-GFbj6NrwYdyTbqmzFfsvKTESpRTXtfzI+2uVfjYANmg=",
+      "hash": "sha256-kdKaJmVTRgoO8mC43bbifPVOdXKQ0hBJAw5uNA+OUqM=",
       "url": "_framework/dotnet.js"
     },
     {
