@@ -1,5 +1,5 @@
 self.assetsManifest = {
-  "version": "11UU19kO",
+  "version": "ZzI9XU4f",
   "assets": [
     {
       "hash": "sha256-3hRZuAA4v5P2j1b6gWv9mEQ0MZ4+MFlfSlieVMuY9ww=",
@@ -22,16 +22,16 @@ self.assetsManifest = {
       "url": "_framework/CsvHelper.4zhysgmj1f.wasm"
     },
     {
-      "hash": "sha256-Vusbn6hj/Ti3CGA2h/nsA0/kywl2AvDOyWS59BCYE7g=",
-      "url": "_framework/Data.Core.mh3ccvddd9.wasm"
+      "hash": "sha256-cuLjfaTyuAdvqj/1DkD7mExpOH5JMK2C5Fp2sqDbD/o=",
+      "url": "_framework/Data.Core.ex4q3hocbg.wasm"
     },
     {
-      "hash": "sha256-6K6SfRxV99aqS7qXVaysfkFF5fjA1rDJjUZlCisvLFw=",
-      "url": "_framework/DataEditor.Core.k5titkyz9u.wasm"
+      "hash": "sha256-OefbhDZ71zvzKvT3HS7Q/b8lJMSlb+wxFhVVcpEqpZE=",
+      "url": "_framework/DataEditor.Core.39og26207o.wasm"
     },
     {
-      "hash": "sha256-bNWh7qETEdCmJNX0o0E/0Hf5Kt/DXH0Z9dRE67LKmjA=",
-      "url": "_framework/DataEditor.Web.0tgumtthld.wasm"
+      "hash": "sha256-sAEBz5lvj/fNoTZo7BTvZrvSRZ9243arIUx1Qs2VL2w=",
+      "url": "_framework/DataEditor.Web.8ayzm87sgt.wasm"
     },
     {
       "hash": "sha256-NMv19Egmbx/XvcsEZP6HDsAA2yJIXlrCZR4iH+d/XvA=",
@@ -302,7 +302,7 @@ self.assetsManifest = {
       "url": "_framework/blazor.webassembly.js"
     },
     {
-      "hash": "sha256-Zpa1d++qNqCeVJeRpsjfnkU0fAlYb5z59NStxgYhfTo=",
+      "hash": "sha256-VfJU7+3byDt7zNGM7GttRVhymBpDDIaNVoDWWenCABs=",
       "url": "_framework/dotnet.js"
     },
     {
