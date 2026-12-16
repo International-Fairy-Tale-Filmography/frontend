@@ -1,0 +1,26 @@
+@using FrontEnd.Web.Services
+@inject EditorLinkService EditorLinks
+@implements IDisposable
+
+@if (EditorLinks.Enabled)
+{
+    <a class="ms-2 small" href="@EditorLinks.BuildEditUrl(EditorPage, Id)" target="_blank" rel="noopener noreferrer">Edit</a>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public string EditorPage { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public Guid Id { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        EditorLinks.Changed += OnChanged;
+        await EditorLinks.InitializeAsync();
+    }
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => EditorLinks.Changed -= OnChanged;
+}

@@ -53,6 +53,18 @@
     {
 
         await Refresh();
+        await OpenRequestedEdit();
+    }
+
+    [SupplyParameterFromQuery(Name = "edit")]
+    public Guid? EditId { get; set; }
+
+    private async Task OpenRequestedEdit()
+    {
+        if (EditId is { } id && Items.Any(i => i.Guid == id))
+        {
+            await EditItem(id);
+        }
     }
 
     private async Task Refresh()

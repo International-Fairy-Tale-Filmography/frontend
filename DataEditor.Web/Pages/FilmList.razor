@@ -85,6 +85,17 @@ else if (_backgroundLoading)
     private int _totalFileCount = 0;
 
     public List<Film> Items { get; set; } = new();
+
+    [SupplyParameterFromQuery(Name = "edit")]
+    public Guid? EditId { get; set; }
+
+    private async Task OpenRequestedEdit()
+    {
+        if (EditId is { } id && Items.Any(i => i.Guid == id))
+        {
+            await EditItem(id);
+        }
+    }
     
     protected override async Task OnInitializedAsync()
     {
@@ -113,6 +124,8 @@ else if (_backgroundLoading)
             
             // Start loading related data in the background
             await LoadRelatedDataInBackground();
+
+            await OpenRequestedEdit();
         }
         catch (Exception ex)
         {

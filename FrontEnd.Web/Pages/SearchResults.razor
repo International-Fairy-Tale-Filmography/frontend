@@ -22,7 +22,10 @@
 }
 else
 {
-    <h2>@heading</h2>
+    <h2>@heading@if (editorPage != null)
+        {
+            <EditLink EditorPage="@editorPage" Id="editorId" />
+        }</h2>
     <FilmResultsList Films="results" />
     <ContributionHistoryView History="@contributionHistory" />
 }
@@ -37,12 +40,15 @@ else
     private bool isLoading = true;
     private string heading = "Search Results";
     private string? contributionHistory;
+    private string? editorPage;
+    private Guid editorId;
     private List<Data.Core.Models.Film> results = new();
 
     protected override async Task OnParametersSetAsync()
     {
         isLoading = true;
         contributionHistory = null;
+        editorPage = null;
         await fedis.FetchData();
 
         var query = new FilmSearchQuery { Sort = FilmSortOption.TitleAsc, Page = 1, PageSize = 100 };
@@ -65,6 +71,16 @@ else
 
     private void ApplyGuidFilter(string searchType, Guid guid, FilmSearchQuery query)
     {
+        editorId = guid;
+        editorPage = searchType.ToLowerInvariant() switch
+        {
+            "bydirector" or "byperson" => "person",
+            "bycountry" => "country",
+            "bycompany" => "company",
+            "byorigin" => "origin",
+            "bylanguage" => "language",
+            _ => null
+        };
         switch (searchType.ToLowerInvariant())
         {
             case "bydirector":

@@ -21,6 +21,7 @@ builder.Services.AddScoped<CoreSettingsModel>(i => new CoreSettingsModel()
 builder.Services.AddScoped<FrontEndDataInitializerService>();
 builder.Services.AddScoped<SearchService>();
 builder.Services.AddScoped<ContributionService>();
+builder.Services.AddScoped<FrontEnd.Web.Services.EditorLinkService>();
 
 
 await builder.Build().RunAsync();
