@@ -38,8 +38,8 @@ jobs:
       - name: Copy DataEditor
         run: cp -R releasedataeditor/wwwroot/* release/wwwroot/dataeditor/
 
-      - name: dataeditor - Set base-tag to /dataeditor/
-        run: sed -i 's|<base href="/" />|<base href="/dataeditor/" />|g' release/wwwroot/dataeditor/index.html
+      - name: dataeditor - Set base-tag to /frontend/dataeditor/
+        run: sed -i 's|<base href="/" />|<base href="/frontend/dataeditor/" />|g' release/wwwroot/dataeditor/index.html
 
       # changes the base-tag in index.html from '/' to 'BlazorGitHubPagesDemo' to match GitHub Pages repository subdirectory
       #- name: frontend - Change base-tag
