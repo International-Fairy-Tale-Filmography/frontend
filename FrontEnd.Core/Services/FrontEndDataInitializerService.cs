@@ -49,7 +49,11 @@ public class FrontEndDataInitializerService
 
         using var reader = new StringReader(response);
 
-        using var csv = new CsvReader(reader, new CsvConfiguration(CultureInfo.InvariantCulture));
+        using var csv = new CsvReader(reader, new CsvConfiguration(CultureInfo.InvariantCulture)
+        {
+            HeaderValidated = null,
+            MissingFieldFound = null
+        });
 
         var records = csv.GetRecords<T>();
 

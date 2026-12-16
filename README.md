@@ -1,5 +1,10 @@
 # IFTF Data Editor
 
+## Live sites
+
+- Frontend (public filmography): <https://international-fairy-tale-filmography.github.io/>
+- Backend (data editor): <https://international-fairy-tale-filmography.github.io/dataeditor/>
+
 The data editor provides table-style access to the IFTF filmography data.
 
 ## Editing data
