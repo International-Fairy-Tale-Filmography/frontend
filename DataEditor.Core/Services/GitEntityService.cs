@@ -25,6 +25,12 @@ namespace DataEditor.Core.Services
         private readonly DataEditorDataContext _context;
         private readonly CoreSettingsModel _settings;
         private readonly GitService _gitService;
+        private readonly SemaphoreSlim _dataVersionLock = new(1, 1);
+        private string _dataVersionSha;
+
+        public string DataVersionSha => _dataVersionSha;
+        public int SaveClickCount { get; private set; }
+        public event Action SaveClickCountChanged;
 
         public GitEntityService(DataEditorDataContext context, CoreSettingsModel settings, GitService gitService)
         {
@@ -33,46 +39,44 @@ namespace DataEditor.Core.Services
             _gitService = gitService;
         }
 
-        public async Task<string> CommitAllChangesToGit(Action<string> progressCallback = null)
+        public sealed class StaleDataException : Exception
         {
-            var sb = new StringBuilder();
-
-            var entitiesToCommit = new List<Func<Task<string>>>
+            public StaleDataException(string baselineSha, string latestSha)
+                : base("This editing session is based on an older version of the selected data set. Reload or review the newer data before publishing.")
             {
-                () => CommitChangesToGit<Country>(),
-                () => CommitChangesToGit<Film>(),
-                () => CommitChangesToGit<Origin>(),
-                () => CommitChangesToGit<Person>(),
-                () => CommitChangesToGit<Role>(),
-                () => CommitChangesToGit<Language>(),
-                () => CommitChangesToGit<Company>(),
-                () => CommitChangesToGit<FilmLink>(),
-                () => CommitChangesToGit<FilmCompany>(),
-                () => CommitChangesToGit<FilmCountry>(),
-                () => CommitChangesToGit<FilmLanguage>(),
-                () => CommitChangesToGit<FilmOrigin>(),
-                () => CommitChangesToGit<FilmPersonRole>()
-            };
-
-            int totalFiles = entitiesToCommit.Count;
-            int currentFile = 0;
-
-            foreach (var commitAction in entitiesToCommit)
-            {
-                currentFile++;
-                var result = await commitAction();
-                sb.AppendLine(result);
-
-                // Report progress
-                progressCallback?.Invoke($"Committed {currentFile}/{totalFiles} files.");
+                BaselineSha = baselineSha;
+                LatestSha = latestSha;
             }
 
-            // After successful commit, reset caches to reflect the new state
-            progressCallback?.Invoke("Resetting caches to reflect latest changes...");
-            await ResetCaches();
-            progressCallback?.Invoke("Cache reset completed.");
+            public string BaselineSha { get; }
+            public string LatestSha { get; }
+        }
 
-            return sb.ToString();
+        private sealed record FileChange(string FileName, string Content);
+
+        public async Task<string> CommitAllChangesToGit(Action<string> progressCallback = null)
+        {
+            var differences = await GetAllDifferences();
+            return await CommitReviewedChanges(differences, progressCallback);
+        }
+
+        public async Task<string> CommitReviewedChanges(IReadOnlyCollection<FileDifference> differences, Action<string> progressCallback = null)
+        {
+            await EnsureBranchIsCurrentAsync();
+            var changedFiles = differences
+                .Where(difference => difference.ChangedLinesCount > 0)
+                .ToDictionary(difference => difference.FileName, difference => difference.NewContent);
+
+            if (changedFiles.Count == 0)
+            {
+                return "There are no saved changes to publish.";
+            }
+
+            progressCallback?.Invoke($"Publishing {changedFiles.Count} changed data file(s)...");
+            await PublishChangesAtomically(changedFiles);
+            progressCallback?.Invoke("All changed data files were published together.");
+            await ResetCaches();
+            return string.Join("; ", changedFiles.Keys);
         }
 
         public async Task<List<FileDifference>> GetAllDifferences()
@@ -96,6 +100,208 @@ namespace DataEditor.Core.Services
             differences.Add(await GetDifferences<FilmPersonRole>());
 
             return differences;
+        }
+
+        public async Task<List<FileDifference>> GetLatestVersionDifferences()
+        {
+            await EnsureDataVersionCaptured();
+            var latestSha = await _gitService.GetBranchHeadSha();
+            if (string.Equals(_dataVersionSha, latestSha, StringComparison.Ordinal))
+            {
+                return new List<FileDifference>();
+            }
+
+            var differences = new List<FileDifference>();
+            differences.Add(await GetLatestVersionDifference<Country>(latestSha));
+            differences.Add(await GetLatestVersionDifference<Film>(latestSha));
+            differences.Add(await GetLatestVersionDifference<Origin>(latestSha));
+            differences.Add(await GetLatestVersionDifference<Person>(latestSha));
+            differences.Add(await GetLatestVersionDifference<Role>(latestSha));
+            differences.Add(await GetLatestVersionDifference<Language>(latestSha));
+            differences.Add(await GetLatestVersionDifference<Company>(latestSha));
+            differences.Add(await GetLatestVersionDifference<FilmLink>(latestSha));
+            differences.Add(await GetLatestVersionDifference<FilmCompany>(latestSha));
+            differences.Add(await GetLatestVersionDifference<FilmCountry>(latestSha));
+            differences.Add(await GetLatestVersionDifference<FilmLanguage>(latestSha));
+            differences.Add(await GetLatestVersionDifference<FilmOrigin>(latestSha));
+            differences.Add(await GetLatestVersionDifference<FilmPersonRole>(latestSha));
+            return differences;
+        }
+
+        private async Task<FileDifference> GetLatestVersionDifference<T>(string latestSha)
+        {
+            var filename = $"{CoreSettings.dbSetNames[typeof(T)]}.csv";
+            var difference = new FileDifference { FileName = filename, OldContent = string.Empty, NewContent = string.Empty };
+            if (!LoadedFiles.Contains(typeof(T)))
+            {
+                return difference;
+            }
+
+            var path = Path.Combine(_settings.Folder, filename);
+            var originalFile = await _gitService.GetFile(path, _dataVersionSha);
+            var latestFile = await _gitService.GetFile(path, latestSha);
+            difference.OldContent = await GetFileContentFromDownloadUrl(originalFile);
+            difference.NewContent = await GetFileContentFromDownloadUrl(latestFile);
+            difference.RecordDifferences = BuildRecordDifferences(filename, difference.OldContent, difference.NewContent);
+            difference.ChangedLinesCount = difference.RecordDifferences.Count;
+            return difference;
+        }
+
+        private static List<RecordDifference> BuildRecordDifferences(string fileName, string oldContent, string newContent)
+        {
+            var keyFields = GetKeyFields(fileName);
+            var oldRecords = ParseCsvRecords(oldContent);
+            var newRecords = ParseCsvRecords(newContent);
+            var oldByKey = IndexRecords(oldRecords, keyFields, fileName);
+            var newByKey = IndexRecords(newRecords, keyFields, fileName);
+            var differences = new List<RecordDifference>();
+
+            foreach (var key in oldByKey.Keys.Union(newByKey.Keys).OrderBy(value => value, StringComparer.Ordinal))
+            {
+                oldByKey.TryGetValue(key, out var oldRecord);
+                newByKey.TryGetValue(key, out var newRecord);
+                if (oldRecord == null)
+                {
+                    differences.Add(CreateRecordDifference(fileName, key, newRecord, "Added"));
+                }
+                else if (newRecord == null)
+                {
+                    differences.Add(CreateRecordDifference(fileName, key, oldRecord, "Removed"));
+                }
+                else
+                {
+                    var changedFields = oldRecord.Keys.Union(newRecord.Keys, StringComparer.OrdinalIgnoreCase)
+                        .Where(field => !string.Equals(GetValue(oldRecord, field), GetValue(newRecord, field), StringComparison.Ordinal))
+                        .Select(field => new FieldDifference
+                        {
+                            FieldName = ToDisplayName(field),
+                            OldValue = GetValue(oldRecord, field),
+                            NewValue = GetValue(newRecord, field)
+                        })
+                        .ToList();
+
+                    if (changedFields.Count > 0)
+                    {
+                        differences.Add(new RecordDifference
+                        {
+                            RecordLabel = GetRecordLabel(fileName, newRecord, key),
+                            ChangeType = "Changed",
+                            Fields = changedFields
+                        });
+                    }
+                }
+            }
+
+            return differences;
+        }
+
+        private static Dictionary<string, string>[] ParseCsvRecords(string content)
+        {
+            using var reader = new StringReader(content);
+            using var csv = new CsvReader(reader, new CsvConfiguration(CultureInfo.InvariantCulture)
+            {
+                MissingFieldFound = null,
+                HeaderValidated = null
+            });
+
+            if (!csv.Read())
+            {
+                return Array.Empty<Dictionary<string, string>>();
+            }
+
+            csv.ReadHeader();
+            var headers = csv.HeaderRecord ?? Array.Empty<string>();
+            var records = new List<Dictionary<string, string>>();
+            while (csv.Read())
+            {
+                var record = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                for (var index = 0; index < headers.Length; index++)
+                {
+                    record[headers[index]] = csv.GetField(index) ?? string.Empty;
+                }
+
+                records.Add(record);
+            }
+
+            return records.ToArray();
+        }
+
+        private static Dictionary<string, Dictionary<string, string>> IndexRecords(
+            IEnumerable<Dictionary<string, string>> records,
+            string[] keyFields,
+            string fileName)
+        {
+            var indexed = new Dictionary<string, Dictionary<string, string>>(StringComparer.Ordinal);
+            foreach (var record in records)
+            {
+                var missingFields = keyFields.Where(field => !record.ContainsKey(field)).ToArray();
+                if (missingFields.Length > 0)
+                {
+                    throw new InvalidDataException($"Cannot compare {fileName}: required record key field(s) are missing: {string.Join(", ", missingFields)}.");
+                }
+
+                var key = string.Join("|", keyFields.Select(field => record[field]));
+                if (!indexed.TryAdd(key, record))
+                {
+                    throw new InvalidDataException($"Cannot compare {fileName}: record key '{key}' appears more than once.");
+                }
+            }
+
+            return indexed;
+        }
+
+        private static RecordDifference CreateRecordDifference(
+            string fileName,
+            string key,
+            Dictionary<string, string> record,
+            string changeType)
+        {
+            return new RecordDifference
+            {
+                RecordLabel = GetRecordLabel(fileName, record, key),
+                ChangeType = changeType,
+                Fields = record.Select(field => new FieldDifference
+                {
+                    FieldName = ToDisplayName(field.Key),
+                    OldValue = changeType == "Removed" ? field.Value : string.Empty,
+                    NewValue = changeType == "Added" ? field.Value : string.Empty
+                }).ToList()
+            };
+        }
+
+        private static string[] GetKeyFields(string fileName) => fileName switch
+        {
+            "FilmCompanies.csv" => new[] { "FilmGuid", "CompanyGuid" },
+            "FilmCountries.csv" => new[] { "FilmGuid", "CountryGuid" },
+            "FilmLanguages.csv" => new[] { "FilmGuid", "LanguageGuid" },
+            "FilmOrigins.csv" => new[] { "FilmGuid", "OriginGuid" },
+            "FilmPersonRoles.csv" => new[] { "FilmGuid", "PersonGuid", "RoleGuid" },
+            _ => new[] { "Guid" }
+        };
+
+        private static string GetRecordLabel(string fileName, Dictionary<string, string> record, string key)
+        {
+            var displayFields = fileName switch
+            {
+                "Films.csv" => new[] { "Title" },
+                "Countries.csv" or "Companies.csv" or "Languages.csv" or "Roles.csv" => new[] { "Name" },
+                "Origins.csv" => new[] { "Title" },
+                "People.csv" => new[] { "FirstName", "LastName" },
+                "FilmLinks.csv" => new[] { "Url" },
+                _ => Array.Empty<string>()
+            };
+            var label = string.Join(" ", displayFields.Select(field => GetValue(record, field)).Where(value => !string.IsNullOrWhiteSpace(value)));
+            return string.IsNullOrWhiteSpace(label) ? key : label;
+        }
+
+        private static string GetValue(Dictionary<string, string> record, string field)
+        {
+            return record.TryGetValue(field, out var value) ? value : string.Empty;
+        }
+
+        private static string ToDisplayName(string fieldName)
+        {
+            return System.Text.RegularExpressions.Regex.Replace(fieldName, "(?<!^)([A-Z])", " $1");
         }
 
         public async Task<FileDifference> GetDifferences<T>()
@@ -148,48 +354,21 @@ namespace DataEditor.Core.Services
                 return fileDiff;
             }
 
-            try
-            {
-                var file = await GetFileByName(filename);
+            var file = await GetFileByName(filename);
 
-                await using var writer = new StringWriter();
-                await using var csv = new CsvWriter(writer, new CsvConfiguration(CultureInfo.InvariantCulture));
-                csv.WriteHeader<T>();
-                await csv.NextRecordAsync();
-                await csv.WriteRecordsAsync(objects);
+            await using var writer = new StringWriter();
+            await using var csv = new CsvWriter(writer, new CsvConfiguration(CultureInfo.InvariantCulture));
+            csv.WriteHeader<T>();
+            await csv.NextRecordAsync();
+            await csv.WriteRecordsAsync(objects);
 
-                // Get the content on the server
-                var oldContent = await GetFileContentFromDownloadUrl(file);
-                var newContent = writer.ToString();
+            var oldContent = await GetFileContentFromDownloadUrl(file);
+            var newContent = writer.ToString();
 
-                fileDiff.OldContent = oldContent;
-                fileDiff.NewContent = newContent;
-
-                // Simple way to calculate differences (line by line)
-                var oldLines = oldContent.Split('\n');
-                var newLines = newContent.Split('\n');
-
-                // Count changed lines
-                int changedLines = 0;
-                for (int i = 0; i < Math.Max(oldLines.Length, newLines.Length); i++)
-                {
-                    var oldLine = i < oldLines.Length ? oldLines[i] : null;
-                    var newLine = i < newLines.Length ? newLines[i] : null;
-
-                    if (oldLine != newLine)
-                    {
-                        changedLines++;
-                    }
-                }
-
-                fileDiff.ChangedLinesCount = changedLines;
-            }
-            catch (Exception ex)
-            {
-                // Handle exceptions - log, return empty differences, etc.
-                System.Diagnostics.Debug.WriteLine($"Error getting differences for {filename}: {ex.Message}");
-            }
-
+            fileDiff.OldContent = oldContent;
+            fileDiff.NewContent = newContent;
+            fileDiff.RecordDifferences = BuildRecordDifferences(filename, oldContent, newContent);
+            fileDiff.ChangedLinesCount = fileDiff.RecordDifferences.Count;
             return fileDiff;
         }
 
@@ -224,13 +403,27 @@ namespace DataEditor.Core.Services
 
         public async Task<string> CommitChangesToGit<T>(List<T> objects)
         {
+            await EnsureBranchIsCurrentAsync();
+            var change = await GetFileChange(objects);
+            if (change == null)
+            {
+                return string.Empty;
+            }
+
+            await PublishChangesAtomically(new Dictionary<string, string> { [change.FileName] = change.Content });
+            return change.FileName;
+        }
+
+        private async Task<FileChange?> GetFileChange<T>(List<T> objects)
+        {
             if (!LoadedFiles.Contains(typeof(T)))
             {
-                return "";
+                return null;
             }
 
             var filename = $"{CoreSettings.dbSetNames[typeof(T)]}.csv";
             var file = await GetFileByName(filename);
+            var oldContent = await GetFileContentFromDownloadUrl(file);
 
             await using var writer = new StringWriter();
             await using var csv = new CsvWriter(writer, new CsvConfiguration(CultureInfo.InvariantCulture));
@@ -238,34 +431,66 @@ namespace DataEditor.Core.Services
             await csv.NextRecordAsync();
             await csv.WriteRecordsAsync(objects);
 
-            //get the content on the server
-            var oldContent = await GetFileContentFromDownloadUrl(file);
-
             var newContent = writer.ToString();
-            //check if theres any differences
-            if (oldContent != newContent)
-            {
-                //update the server with latest if theres any differences
-                var result = await _gitService.UpdateFile(filename, file, newContent, $"updating {filename}");
-                return filename + "; ";
-            }
-            else
-            {
-                return "";
-            }
+            return oldContent == newContent ? null : new FileChange(filename, newContent);
+        }
 
-
-            
-              
+        private async Task PublishChangesAtomically(IReadOnlyDictionary<string, string> changedFiles)
+        {
+            try
+            {
+                await _gitService.UpdateFilesAtomically(changedFiles, _dataVersionSha, "Update data editor records");
+            }
+            catch (GitService.BranchMovedException ex)
+            {
+                throw new StaleDataException(_dataVersionSha, ex.LatestSha);
+            }
         }
 
 
         public async Task<RepositoryContent> GetFileByName(string name)
         {
+            await EnsureDataVersionCaptured();
             var filePath = Path.Combine(_settings.Folder, name);
-            var file = await _gitService.GetFile(filePath);
+            var file = await _gitService.GetFile(filePath, _dataVersionSha);
 
             return file;
+        }
+
+        public Task<string> GetLatestBranchHeadSha()
+        {
+            return _gitService.GetBranchHeadSha();
+        }
+
+        public async Task EnsureBranchIsCurrentAsync()
+        {
+            await EnsureDataVersionCaptured();
+            var latestSha = await _gitService.GetBranchHeadSha();
+            if (!string.Equals(_dataVersionSha, latestSha, StringComparison.Ordinal))
+            {
+                throw new StaleDataException(_dataVersionSha, latestSha);
+            }
+        }
+
+        private async Task EnsureDataVersionCaptured()
+        {
+            if (!string.IsNullOrEmpty(_dataVersionSha))
+            {
+                return;
+            }
+
+            await _dataVersionLock.WaitAsync();
+            try
+            {
+                if (string.IsNullOrEmpty(_dataVersionSha))
+                {
+                    _dataVersionSha = await _gitService.GetBranchHeadSha();
+                }
+            }
+            finally
+            {
+                _dataVersionLock.Release();
+            }
         }
 
         public static HashSet<Type> LoadedFiles = new ();
@@ -469,10 +694,10 @@ namespace DataEditor.Core.Services
 
         private async Task<List<T>> FetchCsv<T>(string name)
         {
+            await EnsureDataVersionCaptured();
             var repositoryFile = await GetFileByName(name);
-
-            // Get file content with cache-busting parameter
             var content = await GetFileContentFromDownloadUrl(repositoryFile);
+
             using var reader = new StringReader(content);
 
             var config = new CsvConfiguration(CultureInfo.InvariantCulture)
@@ -611,21 +836,38 @@ namespace DataEditor.Core.Services
             public string OldContent { get; set; }
             public string NewContent { get; set; }
             public int ChangedLinesCount { get; set; }
+            public List<RecordDifference> RecordDifferences { get; set; } = new();
         }
 
-        // Add this new method after the CommitAllChangesToGit method
-        public async Task ResetCaches()
+        public class RecordDifference
         {
-            // Clear all DbSets to avoid duplicate key conflicts
+            public string RecordLabel { get; set; }
+            public string ChangeType { get; set; }
+            public List<FieldDifference> Fields { get; set; } = new();
+        }
+
+        public class FieldDifference
+        {
+            public string FieldName { get; set; }
+            public string OldValue { get; set; }
+            public string NewValue { get; set; }
+        }
+
+        public void RecordSaveClick()
+        {
+            SaveClickCount++;
+            SaveClickCountChanged?.Invoke();
+        }
+
+        public Task ResetCaches()
+        {
             _context.ClearAllDbSets();
-
-            // Detach all tracked entities to avoid tracking conflicts
             _context.DetachAllEntities();
-
-            // Clear the LoadedFiles collection to force reloading all data from Git
             LoadedFiles.Clear();
-            
-     
+            _dataVersionSha = null;
+            SaveClickCount = 0;
+            SaveClickCountChanged?.Invoke();
+            return Task.CompletedTask;
         }
     }
 }

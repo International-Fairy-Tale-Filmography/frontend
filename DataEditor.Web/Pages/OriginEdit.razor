@@ -3,30 +3,38 @@
 @using Data.Core.Models
 @using Origin = Data.Core.Models.Origin
 @inject DataEditorDataContext ctx
-
+@inject GitEntityService ges
 @inject ISnackbar Snackbar
 
 <MudDialog>
     <DialogContent>
-        <MudTextField @bind-Value="item.Title" Label="Title"></MudTextField>
-        <MudTextField @bind-Value="item.Code" Label="Code"></MudTextField>
-        <MudTextField @bind-Value="item.Author" Label="Author"></MudTextField>
-        
-        <MudTextField @bind-Value="item.CreatedBy" Label="Created By"></MudTextField>
-        <MudDatePicker @bind-Date="item.CreatedOn" Label="Created On" Clearable="true" ShowToolbar="false" />
-        <MudTextField @bind-Value="item.UpdatedBy" Label="Updated By"></MudTextField>
-        <MudDatePicker @bind-Date="item.UpdatedOn" Label="Updated On" Clearable="true" ShowToolbar="false" />
+        <MudAlert Severity="Severity.Info" Dense="true">Save keeps this origin in the current browser tab. It is not published until you publish your changes. Cancel discards your edits.</MudAlert>
+        <MudStack Spacing="3" Class="mt-4">
+            <MudPaper Outlined="true" Class="pa-4">
+                <MudText Typo="Typo.h6" Class="mb-3">Origin details</MudText>
+                <MudStack Spacing="2">
+                    <MudTextField @bind-Value="item.Title" Label="Title" />
+                    <MudTextField @bind-Value="item.Code" Label="Code" />
+                    <MudTextField @bind-Value="item.Author" Label="Author" />
+                </MudStack>
+            </MudPaper>
+            <MudPaper Outlined="true" Class="pa-4">
+                <MudText Typo="Typo.h6">Contribution history</MudText>
+                <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-2">Keep a record of who contributed, what they did, and when.</MudText>
+                <ContributionListField @bind-Value="item.ContributionHistory" />
+            </MudPaper>
+        </MudStack>
     </DialogContent>
     <DialogActions>
         <MudButton OnClick="Cancel">Cancel</MudButton>
-        <MudButton Color="Color.Error" OnClick="Save">Save</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Save" StartIcon="@Icons.Material.Filled.Save">Save origin</MudButton>
     </DialogActions>
 </MudDialog>
 
 @code {
 
     [CascadingParameter]
-    private MudDialogInstance MudDialog { get; set; }
+    private IMudDialogInstance MudDialog { get; set; }
 
     [Parameter]
     public Guid? Id { get; set; } = null;
@@ -37,7 +45,7 @@
     {
         if (Id != null)
         {
-            item = await ctx.Origins.FirstAsync(i => i.Guid == Id);
+            item = await ctx.Origins.AsNoTracking().FirstAsync(i => i.Guid == Id);
         }
         else
         {
@@ -55,11 +63,21 @@
         }
         else
         {
-            ctx.Origins.Update(item);
+            var existing = ctx.Origins.Local.FirstOrDefault(origin => origin.Guid == item.Guid);
+            if (existing is null)
+            {
+                ctx.Origins.Update(item);
+            }
+            else
+            {
+                ctx.Entry(existing).CurrentValues.SetValues(item);
+            }
         }
 
         await ctx.SaveChangesAsync();
-        Snackbar.Add($"{item.Code} queued!", Severity.Success);
+        ges.RecordSaveClick();
+
+        Snackbar.Add($"{item.Code} saved in this editing session. Publish your changes when ready.", Severity.Success);
         MudDialog.Close();
 
     }
