@@ -1,0 +1,84 @@
+@page "/Contributions"
+
+@using FrontEnd.Core.Services
+@inject NavigationManager Navigation
+@inject FrontEndDataInitializerService fedis
+@inject ContributionService ContributionService
+
+<PageTitle>Recent Contributions</PageTitle>
+
+@if (isLoading)
+{
+    <div class="d-flex align-items-center gap-2" role="status">
+        <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+        <span>Loading contributions…</span>
+    </div>
+}
+else
+{
+    <h2>@(string.IsNullOrWhiteSpace(Contributor) ? "Recent Contributions" : $"Contributions by {Contributor}")</h2>
+
+    @if (!string.IsNullOrWhiteSpace(Contributor))
+    {
+        <p><a href="@BuildUrl("Contributions")">Show all recent contributions</a></p>
+    }
+
+    @if (records.Count == 0)
+    {
+        <p>No contributions found.</p>
+    }
+    else
+    {
+        <ul class="unstyled list-manager">
+            @foreach (var record in records)
+            {
+                <li>
+                    <span aria-hidden="true">@record.Emoji</span>
+                    <span class="visually-hidden">@record.EntityType</span>
+                    @if (record.Entry.When.HasValue)
+                    {
+                        <text> @record.Entry.When.Value.ToString("yyyy-MM-dd") </text>
+                    }
+                    @if (record.EntityUrlPath != null)
+                    {
+                        <a href="@BuildUrl(record.EntityUrlPath)">@record.EntityName</a>
+                    }
+                    else
+                    {
+                        <span>@record.EntityName</span>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(record.Entry.What))
+                    {
+                        <text> (@record.Entry.What)</text>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(record.Entry.Who))
+                    {
+                        <text> updated by </text>
+                        <a href="@BuildUrl($"Contributions?contributor={Uri.EscapeDataString(record.Entry.Who)}")">@record.Entry.Who</a>
+                    }
+                </li>
+            }
+        </ul>
+    }
+}
+
+@code {
+    [SupplyParameterFromQuery(Name = "contributor")]
+    public string? Contributor { get; set; }
+
+    private bool isLoading = true;
+    private List<ContributionRecord> records = new();
+
+    protected override async Task OnParametersSetAsync()
+    {
+        isLoading = true;
+        await fedis.FetchData();
+        records = ContributionService.GetRecent(Contributor);
+        isLoading = false;
+    }
+
+    private string BuildUrl(string path)
+    {
+        return new Uri(new Uri(Navigation.BaseUri), path).AbsoluteUri;
+    }
+}

@@ -23,6 +23,7 @@
 else
 {
     <h2>@heading</h2>
+    <ContributionHistoryView History="@contributionHistory" />
     <FilmResultsList Films="results" />
 }
 
@@ -35,11 +36,13 @@ else
 
     private bool isLoading = true;
     private string heading = "Search Results";
+    private string? contributionHistory;
     private List<Data.Core.Models.Film> results = new();
 
     protected override async Task OnParametersSetAsync()
     {
         isLoading = true;
+        contributionHistory = null;
         await fedis.FetchData();
 
         var query = new FilmSearchQuery { Sort = FilmSortOption.TitleAsc, Page = 1, PageSize = 100 };
@@ -67,26 +70,32 @@ else
             case "bydirector":
                 query.DirectorGuid = guid;
                 heading = $"Director: {GetPersonName(guid)}";
+                contributionHistory = context.People.FirstOrDefault(i => i.Guid == guid)?.ContributionHistory;
                 break;
             case "bycountry":
                 query.CountryGuid = guid;
                 heading = $"Country: {context.Countries.FirstOrDefault(i => i.Guid == guid)?.Name ?? "Unknown"}";
+                contributionHistory = context.Countries.FirstOrDefault(i => i.Guid == guid)?.ContributionHistory;
                 break;
             case "bycompany":
                 query.CompanyGuid = guid;
                 heading = $"Company: {context.Companies.FirstOrDefault(i => i.Guid == guid)?.Name ?? "Unknown"}";
+                contributionHistory = context.Companies.FirstOrDefault(i => i.Guid == guid)?.ContributionHistory;
                 break;
             case "byperson":
                 query.PersonGuid = guid;
                 heading = $"Person: {GetPersonName(guid)}";
+                contributionHistory = context.People.FirstOrDefault(i => i.Guid == guid)?.ContributionHistory;
                 break;
             case "byorigin":
                 query.OriginGuid = guid;
                 heading = $"Origin: {context.Origins.FirstOrDefault(i => i.Guid == guid)?.Title ?? "Unknown"}";
+                contributionHistory = context.Origins.FirstOrDefault(i => i.Guid == guid)?.ContributionHistory;
                 break;
             case "bylanguage":
                 query.LanguageGuid = guid;
                 heading = $"Language: {context.Languages.FirstOrDefault(i => i.Guid == guid)?.Name ?? "Unknown"}";
+                contributionHistory = context.Languages.FirstOrDefault(i => i.Guid == guid)?.ContributionHistory;
                 break;
         }
     }

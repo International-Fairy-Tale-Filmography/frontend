@@ -1,0 +1,44 @@
+@using Data.Core.Models
+@using FrontEnd.Core.Services
+@inject NavigationManager Navigation
+
+@{
+    var entries = ContributionService.ParseHistory(History)
+        .OrderByDescending(i => i.When ?? DateTime.MinValue)
+        .ToList();
+}
+
+@if (entries.Count > 0)
+{
+    <section class="contribution-history mt-4">
+        <h5>Contribution history</h5>
+        <ul class="list-unstyled">
+            @foreach (var entry in entries)
+            {
+                <li>
+                    @if (entry.When.HasValue)
+                    {
+                        <span>@entry.When.Value.ToString("yyyy-MM-dd")</span>
+                        <text> - </text>
+                    }
+                    @entry.What
+                    @if (!string.IsNullOrWhiteSpace(entry.Who))
+                    {
+                        <text> by </text>
+                        <a href="@BuildContributorUrl(entry.Who)">@entry.Who</a>
+                    }
+                </li>
+            }
+        </ul>
+    </section>
+}
+
+@code {
+    [Parameter]
+    public string? History { get; set; }
+
+    private string BuildContributorUrl(string who)
+    {
+        return new Uri(new Uri(Navigation.BaseUri), $"Contributions?contributor={Uri.EscapeDataString(who)}").AbsoluteUri;
+    }
+}
