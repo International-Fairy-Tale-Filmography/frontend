@@ -27,14 +27,14 @@ public class GitService
 
     public async Task<CoreSettingsModel> GetConfiguration()
     {
-        var githubAccessToken = await _jsRuntime.InvokeAsync<string>("sessionStorage.getItem", "github_accesstoken");
+        var githubAccessToken = await _jsRuntime.InvokeAsync<string>("localStorage.getItem", "github_accesstoken");
         if (string.IsNullOrWhiteSpace(githubAccessToken))
         {
-            githubAccessToken = await _jsRuntime.InvokeAsync<string>("localStorage.getItem", "github_accesstoken");
+            githubAccessToken = await _jsRuntime.InvokeAsync<string>("sessionStorage.getItem", "github_accesstoken");
             if (!string.IsNullOrWhiteSpace(githubAccessToken))
             {
-                await _jsRuntime.InvokeVoidAsync("sessionStorage.setItem", "github_accesstoken", githubAccessToken);
-                await _jsRuntime.InvokeVoidAsync("localStorage.removeItem", "github_accesstoken");
+                await _jsRuntime.InvokeVoidAsync("localStorage.setItem", "github_accesstoken", githubAccessToken);
+                await _jsRuntime.InvokeVoidAsync("sessionStorage.removeItem", "github_accesstoken");
             }
         }
 
@@ -72,8 +72,8 @@ public class GitService
         _coreSettings.Branch = settings.Branch;
         _coreSettings.Folder = settings.Folder;
 
-        await _jsRuntime.InvokeVoidAsync("sessionStorage.setItem", "github_accesstoken", _coreSettings.AccessToken);
-        await _jsRuntime.InvokeVoidAsync("localStorage.removeItem", "github_accesstoken");
+        await _jsRuntime.InvokeVoidAsync("localStorage.setItem", "github_accesstoken", _coreSettings.AccessToken);
+        await _jsRuntime.InvokeVoidAsync("sessionStorage.removeItem", "github_accesstoken");
         await _jsRuntime.InvokeVoidAsync("sessionStorage.setItem", "data_editor_branch", _coreSettings.Branch);
 
         _gitHubClient.Credentials = new Credentials(_coreSettings.AccessToken);

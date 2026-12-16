@@ -20,4 +20,4 @@ The data editor provides table-style access to the IFTF filmography data.
 
 Each user connects with their own fine-grained GitHub personal access token. Limit it to the `International-Fairy-Tale-Filmography/data` repository and grant only **Contents: Read and write** (GitHub adds the required metadata access). Set an expiration date. Organization approval may be required.
 
-The token is kept in the current browser tab's session storage, migrated out of older persistent browser storage when found, and removed when you disconnect or close the tab. Connect separately in each tab. A browser token remains accessible to scripts running in this site, so use the editor only on a trusted device and never share your token.
+The token is kept in this browser's local storage so it persists across tabs and browser restarts, and is removed when you disconnect. A browser token remains accessible to scripts running in this site, so use the editor only on a trusted device and never share your token.
