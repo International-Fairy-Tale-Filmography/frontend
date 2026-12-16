@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <title>Page not found</title>
+    <script>
+        // Redirects deep links under /frontend/dataeditor/ to the data editor's index page,
+        // passing the original path in the query string (restored by index.html).
+        // Based on https://github.com/rafgraph/spa-github-pages
+        (function (l) {
+            var dataEditorPrefix = '/frontend/dataeditor/';
+            if (l.pathname.toLowerCase().indexOf(dataEditorPrefix) !== 0) {
+                return;
+            }
+
+            var pathSegmentsToKeep = 2;
+            l.replace(
+                l.protocol + '//' + l.hostname + (l.port ? ':' + l.port : '') +
+                l.pathname.split('/').slice(0, 1 + pathSegmentsToKeep).join('/') + '/?/' +
+                l.pathname.slice(1).split('/').slice(1 + pathSegmentsToKeep).join('/').replace(/&/g, '~and~') +
+                (l.search ? '&' + l.search.slice(1).replace(/&/g, '~and~') : '') +
+                l.hash
+            );
+        }(window.location));
+    </script>
+</head>
+<body>
+    <h1>Page not found</h1>
+    <p><a href="/frontend/">Return to the International Fairy-Tale Filmography</a></p>
+</body>
+</html>
