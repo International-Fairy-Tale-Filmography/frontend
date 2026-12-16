@@ -3,6 +3,7 @@
 @using Microsoft.AspNetCore.Components
 @using Data.Core.Models
 @inject GitEntityService GitEntityService
+@inject GitService GitService
 @inject NavigationManager NavigationManager
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
@@ -15,6 +16,14 @@
         <MudText Typo="Typo.body1" Class="mb-4">@(ShowingLatestChanges ? "Compare the data that changed on the selected data set with the changes saved in this tab. Your edits have not been discarded." : "Check the changes you have saved in this editing session before publishing them.")</MudText>
         
         <MudDivider Class="my-4" />
+
+        @if (!_hasToken)
+        {
+            <MudAlert Severity="Severity.Warning" Class="my-4">
+                You are not connected to GitHub yet, so you cannot publish changes.
+                <MudLink Href="settings">Add your GitHub token on the Settings page</MudLink> to continue.
+            </MudAlert>
+        }
 
         @if (!string.IsNullOrEmpty(ErrorMessage))
         {
@@ -65,7 +74,7 @@
                 <MudButton Variant="Variant.Filled"
                            Color="Color.Success"
                            OnClick="CommitChanges"
-                           Disabled="IsCommitting"
+                           Disabled="@(IsCommitting || !_hasToken)"
                            StartIcon="@Icons.Material.Filled.Save"
                            Class="mb-4">
                    @(IsCommitting ? "Publishing..." : "Publish changes")
@@ -142,9 +151,12 @@
     private List<GitEntityService.FileDifference> Differences { get; set; } = new List<GitEntityService.FileDifference>();
     private List<GitEntityService.FileDifference> DraftDifferences { get; set; } = new();
     private string ProgressMessage = string.Empty;
+    private bool _hasToken = true;
 
     protected override async Task OnInitializedAsync()
     {
+        var settings = await GitService.GetConfiguration();
+        _hasToken = !string.IsNullOrWhiteSpace(settings.AccessToken);
         await LoadDifferences();
     }
 
