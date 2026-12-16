@@ -10,13 +10,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       # uses GitHub's checkout action to checkout code from the main branch
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@v4
 
-      # sets up .NET SDK 8.0.x
-      - name: Setup .NET SDK 8.0.x
-        uses: actions/setup-dotnet@v1
+      # sets up .NET SDK 10.0.x
+      - name: Setup .NET SDK 10.0.x
+        uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: "8.0.x"
+          dotnet-version: "10.0.x"
 
       - name: Create frontend Directory
         run: mkdir -p release/wwwroot/frontend
@@ -38,8 +38,11 @@ jobs:
       - name: Copy DataEditor
         run: cp -R releasedataeditor/wwwroot/* release/wwwroot/dataeditor/
 
+      - name: dataeditor - Set base-tag to /dataeditor/
+        run: sed -i 's|<base href="/" />|<base href="/dataeditor/" />|g' release/wwwroot/dataeditor/index.html
+
       # changes the base-tag in index.html from '/' to 'BlazorGitHubPagesDemo' to match GitHub Pages repository subdirectory
-      #- name: frontend - Change base-tag in index.html from / to BlazorGitHubPagesDemo
+      #- name: frontend - Change base-tag
       #  run: sed -i 's/<base href="\/" \/>/<base href="\/FrontEnd.Web\/" \/>/g' release/wwwroot/frontend/index.html
 
               # changes the base-tag in index.html from '/' to 'BlazorGitHubPagesDemo' to match GitHub Pages repository subdirectory
